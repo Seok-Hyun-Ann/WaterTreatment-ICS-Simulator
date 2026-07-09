@@ -336,22 +336,6 @@ English:
 > *Cyber Security*, Vol. 3, No. 1 (2026), pp. 221–260. Korean Cybersecurity
 > Research Society.
 
-BibTeX:
-
-```bibtex
-@article{ann2026wtotics,
-  title   = {Design and Implementation of a Simulator for Intrusion Detection
-             Dataset Generation in Water Treatment OT/ICS},
-  author  = {Ann, Seok Hyun and Cho, Sung-je},
-  journal = {Cyber Security},
-  volume  = {3},
-  number  = {1},
-  pages   = {221--260},
-  year    = {2026},
-  publisher = {Korean Cybersecurity Research Society},
-}
-```
-
 ## License
 
 Released under the MIT License. See [LICENSE](LICENSE).
