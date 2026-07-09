@@ -1,16 +1,20 @@
-# Drop-in physics_v2 wrapper for the legacy WT-NIDS simulator stack.
+# Drop-in physics_v2 wrapper for the container stack in wt-nids-simulator/.
+#
+# The base stack (wt-nids-simulator/) runs standalone with its own physics
+# container. This override swaps that container for the higher-fidelity
+# physics_v2 build; every other service is reused unchanged.
 #
 # Usage:
-#   1. Make sure the legacy wt-nids-simulator stack is built (its physics
-#      image is *not* used here; everything else is reused).
-#   2. From this repository's root directory:
-#        docker compose -f integration/docker-compose.v2.yml \
-#                       -f "$LEGACY_DIR/docker-compose.yml" \
+#   1. Build the physics_v2 image from the repository root:
+#        docker build -f integration/physics_v2/Dockerfile \
+#                     -t power-upgrade-physics-v2:latest .
+#   2. From the repository root, layer this override on the base stack:
+#        docker compose -f wt-nids-simulator/docker-compose.yml \
+#                       -f integration/docker-compose.v2.yml \
 #                       up --build
-#      The override file replaces the legacy `physics` service with the
-#      `physics_v2` build, while leaving plc1/2/3, hmi1/2, attacker,
-#      capture, dashboard untouched.
-#   3. PCAPs land in $LEGACY_DIR/output/pcap/ as before.
+#      The override replaces the `physics` service with the physics_v2 build,
+#      while leaving plc1/2/3, hmi1/2, attacker and dashboard untouched.
+#   3. PCAPs land in wt-nids-simulator/output/ as before.
 #
 # Why this works:
 #   - The new core writes the same Redis hashes the legacy plc/hmi

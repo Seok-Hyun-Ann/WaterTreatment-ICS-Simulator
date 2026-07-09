@@ -13,10 +13,19 @@ This is the reference implementation for the paper:
 > *사이버안보 (Cyber Security)*, Vol. 3, No. 1 (2026), pp. 221–260.
 > Korean Cybersecurity Research Society.
 
-The core runs standalone as a pure Python process for fast, reproducible
-research iteration, and can optionally be plugged into a companion Docker /
-Modbus / Redis stack as a drop-in `physics` container so that PLC, HMI and
-attacker containers regenerate PCAP datasets against the upgraded physics.
+The repository contains the full dataset-generation pipeline:
+
+1. **Simulator core** (`sim/`) — a pure-Python, deterministic model of the
+   plant physics and control that runs standalone for fast research iteration.
+2. **Container stack** (`wt-nids-simulator/`) — a Docker Compose network of
+   Redis, physics, three Modbus-TCP PLCs, two HMIs, a live dashboard and an
+   attacker node on an isolated OT network, which produces real Modbus/TCP
+   traffic and captures it as PCAP.
+3. **Physics upgrade** (`integration/`) — a drop-in `physics_v2` container that
+   swaps the stack's built-in physics for the high-fidelity core above.
+4. **Dataset converter** (`tools/`) — turns captured PCAP into labelled
+   intrusion-detection samples.
+
 Attack scenarios follow **MITRE ATT&CK for ICS** techniques.
 
 ## Features
@@ -48,7 +57,9 @@ else is needed only for the tests or the optional Docker integration layer.
 |---|---|
 | Simulator core (`sim/`) | Python ≥ 3.11, `numpy` ≥ 1.26 |
 | Test suite (`tests/`) | the above + `pytest` ≥ 7.0 |
-| Docker integration (`integration/`) | Docker Engine ≥ 24 with Compose v2, a Redis instance and the companion `wt-nids-simulator` stack (PLC / HMI / attacker / capture containers); the `physics_v2` container image bundles `numpy` + `redis==5.2.1` on a `python:3.11-slim` base |
+| Container stack (`wt-nids-simulator/`) | Docker Engine ≥ 24 with Compose v2; all service images build from `python:3.11-slim`. Runs on Linux / WSL2 (the PCAP capture uses host-network `tcpdump`) |
+| Physics upgrade (`integration/`) | the above; the `physics_v2` image bundles `numpy` + `redis==5.2.1` |
+| Dataset converter (`tools/`) | Python ≥ 3.11 + `scapy` ≥ 2.5 (`pip install -r tools/requirements.txt`) |
 
 - **OS**: cross-platform. Developed and tested on Windows 11; Linux and macOS
   behave identically — the core uses no OS-specific APIs and no wall-clock time.
@@ -125,52 +136,73 @@ for k in range(72000):
 
 See `sim/attacks.py` for the JSON schema.
 
-## Docker / Modbus / Redis integration (optional)
+## Generating a network dataset (Docker)
 
-The `integration/` directory ships a drop-in `physics_v2` container that
-mirrors the new core's `StateBuffer` to the legacy Redis schema. It plugs
-into the existing `wt-nids-simulator` Docker stack (PLC / HMI / attacker /
-capture containers stay unchanged), enabling PCAP dataset regeneration with
-the upgraded physics.
+The `wt-nids-simulator/` stack produces the actual Modbus/TCP traffic and
+PCAP captures. It runs on **Linux or WSL2** (the capture path uses host-network
+`tcpdump`) with Docker Engine ≥ 24 and Compose v2.
 
-### Requirements for the Docker workflow
-
-- The legacy `wt-nids-simulator` repository must be available locally.
-- Docker Desktop running.
-- Set the `LEGACY_DIR` environment variable to point at that repo:
-
-  ```bash
-  export LEGACY_DIR=/path/to/wt-nids-simulator
-  ```
-
-  If unset, the scripts default to `../wt-nids-simulator` (a sibling
-  directory of this repo).
-
-### Build and run
+### Baseline stack (built-in physics)
 
 ```bash
-# Build the v2 physics image
+cd wt-nids-simulator
+docker compose up --build          # redis, physics, plc1/2/3, hmi1/2, dashboard
+```
+
+Open the live dashboard at <http://localhost:8080>. Enable the attacker node
+with the `attack` profile:
+
+```bash
+docker compose --profile attack up --build
+```
+
+### End-to-end attack campaign + PCAP
+
+```bash
+cd wt-nids-simulator
+bash run_all_attacks.sh            # runs each scenario, captures per-attack PCAP
+```
+
+PCAPs land in `wt-nids-simulator/output/pcap_by_attack/`.
+
+### PCAP → labelled dataset
+
+```bash
+pip install -r tools/requirements.txt
+python tools/pcap_to_dataset.py    # reads the PCAPs, writes output/wt_nids_test.json
+```
+
+Input/output paths default to the in-repo locations and can be overridden with
+the `WT_PCAP_DIR` / `WT_OUTPUT_DIR` environment variables.
+
+## High-fidelity physics upgrade (optional)
+
+The `integration/` directory ships a drop-in `physics_v2` container that swaps
+the stack's built-in physics for the high-fidelity core in `sim/`, mirroring
+its `StateBuffer` to the Redis schema the PLC/HMI containers expect. Every
+other service is reused unchanged.
+
+```bash
+# Build the v2 physics image from the repository root
 docker build -f integration/physics_v2/Dockerfile \
              -t power-upgrade-physics-v2:latest .
 
-# Bring up the merged stack
+# Layer the override on the base stack
 docker compose \
+  -f wt-nids-simulator/docker-compose.yml \
   -f integration/docker-compose.v2.yml \
-  -f "$LEGACY_DIR/docker-compose.yml" \
   up --build
 ```
 
-### Capture scripts
+Helper scripts wrap this workflow (they default to the in-repo stack and honour
+`LEGACY_DIR` if you keep the stack elsewhere):
 
 | Script | Purpose |
 |---|---|
 | `integration/run_short_v2.sh` | 60 s normal + 60 s attack PCAP, quick verification |
-| `integration/run_all_attacks_v2.sh` | Full 18-scenario attack campaign |
+| `integration/run_all_attacks_v2.sh` | Full attack campaign |
 | `integration/run_attacks_v2_mini.sh` | Shortened attack campaign |
 | `integration/run_normal_baseline_v2_12h.sh` | 12-hour normal baseline |
-
-All scripts honour `LEGACY_DIR`. PCAPs and CSV traces land in
-`$LEGACY_DIR/output/` as before.
 
 ## Project layout
 
@@ -201,11 +233,20 @@ power_upgrade/
 │   └── logging/
 │       └── csv_writer.py         ← wide-form CSV trace
 ├── tests/                        ← unit + integration tests
-├── integration/                  ← optional Docker / Modbus / Redis layer
+├── wt-nids-simulator/            ← Docker container stack (network + PCAP)
+│   ├── docker-compose.yml        ← redis, physics, plc1/2/3, hmi1/2, dashboard, attacker
+│   ├── containers/               ← per-service Dockerfiles
+│   ├── src/                      ← physics / plc / hmi / attacker / dashboard
+│   ├── schedules/                ← attack campaign schedule
+│   └── run_all_attacks.sh        ← PCAP capture driver (tcpdump on OT bridge)
+├── integration/                  ← optional physics_v2 upgrade for the stack
 │   ├── redis_adapter.py
 │   ├── physics_v2/               ← drop-in container
 │   ├── docker-compose.v2.yml
 │   └── run_*.sh
+├── tools/                        ← PCAP → labelled dataset converter
+│   ├── pcap_to_dataset.py
+│   └── labels.py
 └── docs/                         ← per-module design memos
 ```
 
@@ -229,7 +270,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the engineering conventions
 
 ## Citation
 
-If you use this simulator or datasets generated with it, please cite:
+If you use this simulator or datasets produced with it, please cite:
 
 > 안석현, 조성제. "수처리 플랜트 OT/ICS에서 침입탐지 데이터셋 생성을 위한
 > 시뮬레이터 설계 및 구현." 사이버안보, Vol. 3, No. 1 (2026), pp. 221–260.

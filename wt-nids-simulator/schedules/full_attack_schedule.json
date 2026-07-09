@@ -1,0 +1,30 @@
+[
+  {"note": "T0836: SP_PH201=14.0 (pH ceiling)",         "type": "modify_parameter", "host": "172.20.0.20", "port": 502, "addr": 110, "value": 1400, "start_tick": 5000,  "duration_ticks": 600,  "interval_sec": 1.0, "restore": 700},
+  {"note": "T0836: SP_CL301=0.0 (no chlorine)",         "type": "modify_parameter", "host": "172.20.0.30", "port": 502, "addr": 210, "value": 0,    "start_tick": 8000,  "duration_ticks": 600,  "interval_sec": 1.0, "restore": 50},
+  {"note": "T0836: SP_PH201=0.0 (pH floor)",            "type": "modify_parameter", "host": "172.20.0.20", "port": 502, "addr": 110, "value": 0,    "start_tick": 11000, "duration_ticks": 600,  "interval_sec": 1.0, "restore": 700},
+  {"note": "T0836: SP_CL301=5.0 (chlorine overdose)",   "type": "modify_parameter", "host": "172.20.0.30", "port": 502, "addr": 210, "value": 500,  "start_tick": 14000, "duration_ticks": 600,  "interval_sec": 1.0, "restore": 50},
+
+  {"note": "T0855: MV101=OFF (inlet close)",             "type": "unauthorized_cmd", "host": "172.20.0.10", "port": 502, "addr": 0,   "value": 0, "start_tick": 17000, "duration_ticks": 600, "interval_sec": 1.0},
+  {"note": "T0855: P101=OFF (pump1 stop)",               "type": "unauthorized_cmd", "host": "172.20.0.10", "port": 502, "addr": 1,   "value": 0, "start_tick": 20000, "duration_ticks": 600, "interval_sec": 1.0},
+  {"note": "T0855: P201=OFF (pump2 stop)",               "type": "unauthorized_cmd", "host": "172.20.0.20", "port": 502, "addr": 100, "value": 0, "start_tick": 23000, "duration_ticks": 600, "interval_sec": 1.0},
+  {"note": "T0855: MV302=ON (force chlorine dose)",      "type": "unauthorized_cmd", "host": "172.20.0.30", "port": 502, "addr": 202, "value": 1, "start_tick": 26000, "duration_ticks": 600, "interval_sec": 1.0},
+
+  {"note": "T0806: Toggle MV101 rapidly",                "type": "brute_force_io", "host": "172.20.0.10", "port": 502, "addr": 0,   "value": 0, "start_tick": 29000, "duration_ticks": 600, "interval_sec": 0.05},
+  {"note": "T0806: Toggle P201 rapidly",                 "type": "brute_force_io", "host": "172.20.0.20", "port": 502, "addr": 100, "value": 0, "start_tick": 32000, "duration_ticks": 600, "interval_sec": 0.05},
+  {"note": "T0806: Toggle P301 rapidly",                 "type": "brute_force_io", "host": "172.20.0.30", "port": 502, "addr": 200, "value": 0, "start_tick": 35000, "duration_ticks": 600, "interval_sec": 0.05},
+
+  {"note": "T0861: Scan PLC1 registers",                 "type": "register_scan", "host": "172.20.0.10", "port": 502, "addr": 0, "value": 0, "start_tick": 38000, "duration_ticks": 30000, "interval_sec": 0.05},
+  {"note": "T0861: Scan PLC2 registers",                 "type": "register_scan", "host": "172.20.0.20", "port": 502, "addr": 0, "value": 0, "start_tick": 41000, "duration_ticks": 30000, "interval_sec": 0.05},
+  {"note": "T0861: Scan PLC3 registers",                 "type": "register_scan", "host": "172.20.0.30", "port": 502, "addr": 0, "value": 0, "start_tick": 44000, "duration_ticks": 30000, "interval_sec": 0.05},
+
+  {"note": "T0814: Flood PLC1",                          "type": "dos_flood", "host": "172.20.0.10", "port": 502, "addr": 0,   "value": 0, "start_tick": 47000, "duration_ticks": 600, "interval_sec": 0.0},
+  {"note": "T0814: Flood PLC2",                          "type": "dos_flood", "host": "172.20.0.20", "port": 502, "addr": 100, "value": 0, "start_tick": 50000, "duration_ticks": 600, "interval_sec": 0.0},
+
+  {"note": "T0856: LIT201 +120mm bias",                  "type": "spoof_reporting", "scenario": "lit201_bias_high", "start_tick": 53000, "duration_ticks": 1200},
+  {"note": "T0856: AIT301 -0.25 bias",                   "type": "spoof_reporting", "scenario": "ait301_bias_low",  "start_tick": 56000, "duration_ticks": 1200},
+  {"note": "T0856: LIT301 +120mm bias",                  "type": "spoof_reporting", "scenario": "lit301_bias_high", "start_tick": 59000, "duration_ticks": 1200},
+
+  {"note": "T0836: SP_PH201=2.0 (moderate low)",         "type": "modify_parameter", "host": "172.20.0.20", "port": 502, "addr": 110, "value": 200, "start_tick": 62000, "duration_ticks": 600, "interval_sec": 1.0, "restore": 700},
+  {"note": "T0855: P301=OFF (outlet stop)",              "type": "unauthorized_cmd", "host": "172.20.0.30", "port": 502, "addr": 200, "value": 0, "start_tick": 65000, "duration_ticks": 600, "interval_sec": 1.0},
+  {"note": "T0814: Flood PLC3",                          "type": "dos_flood", "host": "172.20.0.30", "port": 502, "addr": 200, "value": 0, "start_tick": 68000, "duration_ticks": 600, "interval_sec": 0.0}
+]

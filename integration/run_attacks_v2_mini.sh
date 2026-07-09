@@ -20,7 +20,7 @@ UPGRADE_DIR="$(cd "$HERE/.." && pwd)"
 
 # Locate the legacy wt-nids-simulator repository.
 # Override:  export LEGACY_DIR=/absolute/path/to/wt-nids-simulator
-LEGACY_DIR_DEFAULT="$UPGRADE_DIR/../wt-nids-simulator"
+LEGACY_DIR_DEFAULT="$UPGRADE_DIR/wt-nids-simulator"
 LEGACY_DIR="${LEGACY_DIR:-$LEGACY_DIR_DEFAULT}"
 if [[ ! -d "$LEGACY_DIR" ]]; then
     echo "ERROR: legacy wt-nids-simulator repo not found at $LEGACY_DIR" >&2

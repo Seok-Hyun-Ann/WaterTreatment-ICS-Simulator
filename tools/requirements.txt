@@ -1,0 +1,2 @@
+# PCAP -> dataset converter (tools/pcap_to_dataset.py)
+scapy>=2.5

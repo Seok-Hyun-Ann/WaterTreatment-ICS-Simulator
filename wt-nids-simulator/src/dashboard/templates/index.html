@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>WT-NIDS Live Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">●</span>
+      <span class="title">WT-NIDS Simulator — Live Dashboard</span>
+    </div>
+    <div class="status">
+      <span class="kv"><span class="k">tick</span><span id="tick" class="v mono">—</span></span>
+      <span class="kv"><span class="k">state</span><span id="state" class="v">—</span></span>
+      <span class="kv"><span class="k">label</span><span id="label" class="v label-ok">normal</span></span>
+      <span class="kv"><span class="k">scenario</span><span id="scenario" class="v mono">none</span></span>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- LEFT: NETWORK TOPOLOGY -->
+    <section class="panel panel-network">
+      <h2 class="panel-title">Network Topology  <span class="subtitle">— OT 172.20.0.0/24</span></h2>
+      <svg id="net-svg" viewBox="0 0 600 720" preserveAspectRatio="xMidYMid meet">
+        <!-- ===== INTERNAL CONTROL PLANE (top) ===== -->
+        <text class="net-section-title" x="40" y="20">INTERNAL CONTROL PLANE</text>
+        <line class="net-section-rule" x1="40" y1="28" x2="560" y2="28"/>
+
+        <!-- physics service -->
+        <g class="node node-physics" id="node-physics" transform="translate(60,42)">
+          <rect width="180" height="64" rx="10" />
+          <text class="node-name" x="90" y="26" text-anchor="middle">physics</text>
+          <text class="node-sub"  x="90" y="44" text-anchor="middle">clock master · process</text>
+          <text class="node-sub"  x="90" y="58" text-anchor="middle">writes sensor:* / sim:tick</text>
+        </g>
+
+        <!-- shared-state (Redis) -->
+        <g class="node node-redis" id="node-redis" transform="translate(360,42)">
+          <rect width="180" height="64" rx="10" />
+          <text class="node-name" x="90" y="26" text-anchor="middle">shared-state (Redis)</text>
+          <text class="node-sub"  x="90" y="44" text-anchor="middle">sim:tick · sensor:* · act:*</text>
+          <text class="node-sub"  x="90" y="58" text-anchor="middle">attack:control · sim:label</text>
+        </g>
+
+        <!-- Dashed bus connecting physics ↔ shared-state -->
+        <line class="ctrl-bus" x1="240" y1="74" x2="360" y2="74"/>
+        <text class="ctrl-bus-tick" x="300" y="70" text-anchor="middle">pub / sub</text>
+        <text class="ctrl-bus-tick" x="300" y="86" text-anchor="middle">redis hash · 0.05 s tick</text>
+
+        <!-- OT bus -->
+        <rect class="net-bus ot" x="40" y="320" width="520" height="56" rx="8" />
+        <text class="net-bus-label" x="60" y="353">OT 172.20.0.0/24</text>
+
+        <!-- HMIs (top of OT) -->
+        <g class="node hmi" id="node-hmi1" transform="translate(70,180)">
+          <rect width="160" height="80" rx="8" />
+          <text class="node-name" x="80" y="28" text-anchor="middle">HMI-OPS</text>
+          <text class="node-sub"  x="80" y="48" text-anchor="middle">172.20.0.100</text>
+          <text class="node-sub"  x="80" y="64" text-anchor="middle">poll 1.0s</text>
+        </g>
+        <g class="node hmi" id="node-hmi2" transform="translate(240,180)">
+          <rect width="160" height="80" rx="8" />
+          <text class="node-name" x="80" y="28" text-anchor="middle">HMI-ENG</text>
+          <text class="node-sub"  x="80" y="48" text-anchor="middle">172.20.0.101</text>
+          <text class="node-sub"  x="80" y="64" text-anchor="middle">poll 2.0s · sp write</text>
+        </g>
+        <g class="node attacker" id="node-attacker" transform="translate(410,180)">
+          <rect width="150" height="80" rx="8" />
+          <text class="node-name" x="75" y="28" text-anchor="middle">ATTACKER</text>
+          <text class="node-sub"  x="75" y="48" text-anchor="middle">172.20.0.200</text>
+          <text class="node-sub"  x="75" y="64" text-anchor="middle">profiles: attack</text>
+        </g>
+
+        <!-- PLCs (bottom of OT) -->
+        <g class="node plc" id="node-plc1" transform="translate(70,440)">
+          <rect width="140" height="100" rx="8" />
+          <text class="node-name" x="70" y="28" text-anchor="middle">PLC-1 (Stage 1)</text>
+          <text class="node-sub"  x="70" y="48" text-anchor="middle">172.20.0.10:502</text>
+          <text class="node-sub"  x="70" y="68" text-anchor="middle">LIT101 / FIT101</text>
+          <text class="node-sub"  x="70" y="86" text-anchor="middle">MV101 / P101</text>
+        </g>
+        <g class="node plc" id="node-plc2" transform="translate(230,440)">
+          <rect width="140" height="100" rx="8" />
+          <text class="node-name" x="70" y="28" text-anchor="middle">PLC-2 (Stage 2)</text>
+          <text class="node-sub"  x="70" y="48" text-anchor="middle">172.20.0.20:502</text>
+          <text class="node-sub"  x="70" y="68" text-anchor="middle">LIT201 / AIT201 / FIT201</text>
+          <text class="node-sub"  x="70" y="86" text-anchor="middle">MV201 / P201</text>
+        </g>
+        <g class="node plc" id="node-plc3" transform="translate(390,440)">
+          <rect width="170" height="100" rx="8" />
+          <text class="node-name" x="85" y="28" text-anchor="middle">PLC-3 (Stage 3)</text>
+          <text class="node-sub"  x="85" y="48" text-anchor="middle">172.20.0.30:502</text>
+          <text class="node-sub"  x="85" y="68" text-anchor="middle">LIT301 / AIT301 / FIT301</text>
+          <text class="node-sub"  x="85" y="86" text-anchor="middle">P301 / MV301 / MV302</text>
+        </g>
+
+        <!-- Edges: HMIs and Attacker to OT bus -->
+        <line class="edge ot-link" x1="150" y1="260" x2="150" y2="320" />
+        <line class="edge ot-link" x1="320" y1="260" x2="320" y2="320" />
+        <line class="edge ot-link" x1="485" y1="260" x2="485" y2="320" />
+
+        <!-- Edges: PLCs from OT bus -->
+        <line class="edge ot-link" x1="140" y1="376" x2="140" y2="440" />
+        <line class="edge ot-link" x1="300" y1="376" x2="300" y2="440" />
+        <line class="edge ot-link" x1="475" y1="376" x2="475" y2="440" />
+
+        <!-- Modbus traffic indicators (animated) -->
+        <g id="mb-traffic" class="modbus-pkts">
+          <circle id="pkt-h1-p1" class="pkt pkt-ops" r="5" />
+          <circle id="pkt-h1-p2" class="pkt pkt-ops" r="5" />
+          <circle id="pkt-h1-p3" class="pkt pkt-ops" r="5" />
+          <circle id="pkt-h2-p2" class="pkt pkt-eng" r="5" />
+          <circle id="pkt-h2-p3" class="pkt pkt-eng" r="5" />
+          <circle id="pkt-att"   class="pkt pkt-att" r="6" />
+        </g>
+
+        <!-- PCAP capture vantage points -->
+        <g class="capture" transform="translate(155,265)">
+          <circle r="9" />
+          <text x="0" y="3" text-anchor="middle">P</text>
+          <title>tcpdump: hmi1_plc.pcap</title>
+        </g>
+        <g class="capture" transform="translate(325,265)">
+          <circle r="9" />
+          <text x="0" y="3" text-anchor="middle">P</text>
+          <title>tcpdump: hmi2_plc.pcap</title>
+        </g>
+
+        <!-- Legend -->
+        <g class="legend" transform="translate(40,610)">
+          <rect width="520" height="90" rx="6" />
+          <text x="14" y="22" class="legend-title">Legend</text>
+          <g transform="translate(14,38)">
+            <rect class="sw plc" width="14" height="14" /><text x="22" y="12">PLC</text>
+            <rect class="sw hmi" x="80" width="14" height="14" /><text x="102" y="12">HMI</text>
+            <rect class="sw attacker" x="160" width="14" height="14" /><text x="182" y="12">Attacker</text>
+            <rect class="sw redis" x="270" width="14" height="14" /><text x="292" y="12">Redis</text>
+            <circle class="capture-sw" cx="380" cy="7" r="7" /><text x="392" y="12">PCAP point</text>
+          </g>
+          <g transform="translate(14,66)">
+            <line class="edge ot-link" x1="0" y1="6" x2="40" y2="6" />
+            <text x="48" y="10">Modbus TCP/502</text>
+            <circle class="pkt-sw pkt-ops" cx="170" cy="6" r="4" /><text x="180" y="10">HMI-OPS poll</text>
+            <circle class="pkt-sw pkt-eng" cx="270" cy="6" r="4" /><text x="280" y="10">HMI-ENG poll</text>
+            <circle class="pkt-sw pkt-att" cx="370" cy="6" r="5" /><text x="382" y="10">Attack pkt</text>
+          </g>
+        </g>
+      </svg>
+    </section>
+
+    <!-- RIGHT: P&ID 3-STAGE PROCESS -->
+    <section class="panel panel-pid">
+      <h2 class="panel-title">P&amp;ID — 3-Stage Water Treatment Process</h2>
+      <svg id="pid-svg" viewBox="0 0 800 830" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="grad-water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stop-color="#7dd3fc" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#0c4a6e" stop-opacity="0.75"/>
+          </linearGradient>
+          <linearGradient id="grad-water-low" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stop-color="#fca5a5" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0.75"/>
+          </linearGradient>
+          <linearGradient id="grad-water-high" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%"   stop-color="#fde68a" stop-opacity="0.9"/>
+            <stop offset="100%" stop-color="#a16207" stop-opacity="0.75"/>
+          </linearGradient>
+          <linearGradient id="grad-stage1" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%"   stop-color="#0ea5e9" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0.10"/>
+          </linearGradient>
+          <linearGradient id="grad-stage2" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%"   stop-color="#a855f7" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#a855f7" stop-opacity="0.10"/>
+          </linearGradient>
+          <linearGradient id="grad-stage3" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%"   stop-color="#f59e0b" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.10"/>
+          </linearGradient>
+          <radialGradient id="grad-pump-on" cx="50%" cy="50%" r="50%">
+            <stop offset="0%"  stop-color="#86efac" stop-opacity="0.85"/>
+            <stop offset="100%" stop-color="#15803d" stop-opacity="0.55"/>
+          </radialGradient>
+          <radialGradient id="grad-pump-atk" cx="50%" cy="50%" r="50%">
+            <stop offset="0%"  stop-color="#fca5a5" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0.7"/>
+          </radialGradient>
+          <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.45"/>
+          </filter>
+          <clipPath id="clip-T1"><rect x="0" y="0" width="80" height="200" rx="4"/></clipPath>
+          <clipPath id="clip-T2"><rect x="0" y="0" width="80" height="200" rx="4"/></clipPath>
+          <clipPath id="clip-T3"><rect x="0" y="0" width="90" height="220" rx="4"/></clipPath>
+        </defs>
+
+        <!-- Stage banners (top header) -->
+        <rect class="stage-band stage1" x="20"  y="20" width="240" height="34" rx="6" fill="url(#grad-stage1)"/>
+        <text class="stage-label" x="140" y="42" text-anchor="middle">Stage 1 · Intake / Storage</text>
+        <text class="stage-sublabel" x="140" y="68" text-anchor="middle">Source → MV101 → T-101 → P101</text>
+        <rect class="stage-band stage2" x="280" y="20" width="240" height="34" rx="6" fill="url(#grad-stage2)"/>
+        <text class="stage-label" x="400" y="42" text-anchor="middle">Stage 2 · pH Neutralization</text>
+        <text class="stage-sublabel" x="400" y="68" text-anchor="middle">MV201 (pH dose) → T-201 → P201</text>
+        <rect class="stage-band stage3" x="540" y="20" width="240" height="34" rx="6" fill="url(#grad-stage3)"/>
+        <text class="stage-label" x="660" y="42" text-anchor="middle">Stage 3 · Cl₂ Disinfect / Outlet</text>
+        <text class="stage-sublabel" x="660" y="68" text-anchor="middle">MV302 (Cl₂) → T-301 → P301 → MV301</text>
+
+        <!-- ============================================================== -->
+        <!-- STAGE 1 :  Source → MV101 → T-101 → P101 → (rises to next stage)-->
+        <!-- ============================================================== -->
+
+        <!-- Source -->
+        <path class="source" d="M30,140 L60,140 L60,160 L30,160 Z" />
+        <text class="src-label" x="45" y="178" text-anchor="middle">Source</text>
+
+        <!-- Inlet pipe (water enters T-101 from top-left at y=150) -->
+        <line class="pipe pipe-mv101" id="pipe-src-t1" x1="60" y1="150" x2="170" y2="150" />
+        <g id="actu-MV101" class="valve" transform="translate(85,139)">
+          <rect width="36" height="22" rx="3" />
+          <text x="18" y="15" text-anchor="middle">MV101</text>
+        </g>
+
+        <!-- Tank T-101 (top y=150, bottom y=350) -->
+        <g class="tank" transform="translate(170,150)">
+          <rect class="tank-body" width="80" height="200" rx="4" />
+          <g clip-path="url(#clip-T1)" class="water">
+            <rect class="tank-fill" id="fill-T1" x="0" y="200" width="80" height="0" fill="url(#grad-water)"/>
+            <g class="wave-wrap" id="wave-wrap-T1" transform="translate(0,200)">
+              <path class="tank-wave" d="M-40 0 Q-30 -4 -20 0 T0 0 T20 0 T40 0 T60 0 T80 0 T100 0 T120 0 V20 H-40 Z"/>
+            </g>
+          </g>
+          <text class="tank-pct" id="pct-T1" x="40" y="108" text-anchor="middle">—</text>
+          <g class="level-marks">
+            <line x1="80" y1="40" x2="84" y2="40"/><text x="86" y="43">HH</text>
+            <line x1="80" y1="150" x2="84" y2="150"/><text x="86" y="153">L</text>
+          </g>
+          <text class="tank-label" x="40" y="-12" text-anchor="middle">T-101</text>
+          <text class="tank-cap"   x="40" y="218" text-anchor="middle">cap 1.0 m</text>
+        </g>
+
+        <!-- T-101 → P101 → rise → into T-201 top -->
+        <line class="pipe pipe-p101" x1="210" y1="350" x2="210" y2="395" />
+        <g id="actu-P101" class="pump" transform="translate(210,407)">
+          <circle r="14" />
+          <g class="pump-blade">
+            <line x1="-9" y1="0" x2="9" y2="0"/>
+            <line x1="0" y1="-9" x2="0" y2="9"/>
+          </g>
+          <text y="3" text-anchor="middle">P101</text>
+        </g>
+        <line class="pipe pipe-p101" id="pipe-t1-t2" x1="224" y1="407" x2="296" y2="407" />
+        <line class="pipe pipe-p101" x1="296" y1="407" x2="296" y2="150" />
+        <line class="pipe pipe-p101" x1="296" y1="150" x2="380" y2="150" />
+
+        <!-- ============================================================== -->
+        <!-- STAGE 2 :  T-201 (with MV201 pH dosing) → P201 → rises to S3   -->
+        <!-- ============================================================== -->
+
+        <!-- MV201 dosing valve sits ABOVE the tank -->
+        <text class="dose-label" x="418" y="80" text-anchor="middle">pH dose</text>
+        <g id="actu-MV201" class="valve dosing" transform="translate(400,88)">
+          <rect width="36" height="22" rx="3" />
+          <text x="18" y="15" text-anchor="middle">MV201</text>
+        </g>
+        <line class="pipe" x1="418" y1="110" x2="418" y2="150" />
+
+        <!-- Tank T-201 -->
+        <g class="tank" transform="translate(380,150)">
+          <rect class="tank-body" width="80" height="200" rx="4" />
+          <g clip-path="url(#clip-T2)" class="water">
+            <rect class="tank-fill" id="fill-T2" x="0" y="200" width="80" height="0" fill="url(#grad-water)"/>
+            <g class="wave-wrap" id="wave-wrap-T2" transform="translate(0,200)">
+              <path class="tank-wave" d="M-40 0 Q-30 -4 -20 0 T0 0 T20 0 T40 0 T60 0 T80 0 T100 0 T120 0 V20 H-40 Z"/>
+            </g>
+          </g>
+          <text class="tank-pct" id="pct-T2" x="40" y="108" text-anchor="middle">—</text>
+          <g class="level-marks">
+            <line x1="80" y1="40" x2="84" y2="40"/><text x="86" y="43">HH</text>
+            <line x1="80" y1="150" x2="84" y2="150"/><text x="86" y="153">L</text>
+          </g>
+          <text class="tank-label" x="40" y="-12" text-anchor="middle">T-201</text>
+          <text class="tank-cap"   x="40" y="218" text-anchor="middle">cap 1.0 m</text>
+        </g>
+
+        <!-- T-201 → P201 → rise → into T-301 top -->
+        <line class="pipe pipe-p201" x1="420" y1="350" x2="420" y2="395" />
+        <g id="actu-P201" class="pump" transform="translate(420,407)">
+          <circle r="14" />
+          <g class="pump-blade">
+            <line x1="-9" y1="0" x2="9" y2="0"/>
+            <line x1="0" y1="-9" x2="0" y2="9"/>
+          </g>
+          <text y="3" text-anchor="middle">P201</text>
+        </g>
+        <line class="pipe pipe-p201" id="pipe-t2-t3" x1="434" y1="407" x2="556" y2="407" />
+        <line class="pipe pipe-p201" x1="556" y1="407" x2="556" y2="150" />
+        <line class="pipe pipe-p201" x1="556" y1="150" x2="640" y2="150" />
+
+        <!-- ============================================================== -->
+        <!-- STAGE 3 :  T-301 (with MV302 Cl₂ dosing) → P301 → MV301 → Outlet-->
+        <!-- ============================================================== -->
+
+        <!-- MV302 dosing valve sits ABOVE the tank -->
+        <text class="dose-label" x="685" y="80" text-anchor="middle">Cl₂ dose</text>
+        <g id="actu-MV302" class="valve dosing" transform="translate(667,88)">
+          <rect width="36" height="22" rx="3" />
+          <text x="18" y="15" text-anchor="middle">MV302</text>
+        </g>
+        <line class="pipe" x1="685" y1="110" x2="685" y2="150" />
+
+        <!-- Tank T-301 (taller — cap 1.2 m, bottom y=370) -->
+        <g class="tank" transform="translate(640,150)">
+          <rect class="tank-body" width="90" height="220" rx="4" />
+          <g clip-path="url(#clip-T3)" class="water">
+            <rect class="tank-fill" id="fill-T3" x="0" y="220" width="90" height="0" fill="url(#grad-water)"/>
+            <g class="wave-wrap" id="wave-wrap-T3" transform="translate(0,220)">
+              <path class="tank-wave" d="M-40 0 Q-30 -4 -20 0 T0 0 T20 0 T40 0 T60 0 T80 0 T100 0 T120 0 V20 H-40 Z"/>
+            </g>
+          </g>
+          <text class="tank-pct" id="pct-T3" x="45" y="118" text-anchor="middle">—</text>
+          <g class="level-marks">
+            <line x1="90" y1="83" x2="94" y2="83"/><text x="96" y="86">HH</text>
+            <line x1="90" y1="172" x2="94" y2="172"/><text x="96" y="175">L</text>
+          </g>
+          <text class="tank-label" x="45" y="-12" text-anchor="middle">T-301</text>
+          <text class="tank-cap"   x="45" y="238" text-anchor="middle">cap 1.2 m</text>
+        </g>
+
+        <!-- T-301 → P301 → MV301 → Outlet (all on lower line y=407) -->
+        <line class="pipe pipe-out" x1="685" y1="370" x2="685" y2="395" />
+        <g id="actu-P301" class="pump" transform="translate(685,407)">
+          <circle r="14" />
+          <g class="pump-blade">
+            <line x1="-9" y1="0" x2="9" y2="0"/>
+            <line x1="0" y1="-9" x2="0" y2="9"/>
+          </g>
+          <text y="3" text-anchor="middle">P301</text>
+        </g>
+        <line class="pipe pipe-out" id="pipe-t3-out" x1="699" y1="407" x2="722" y2="407" />
+        <g id="actu-MV301" class="valve" transform="translate(722,396)">
+          <rect width="36" height="22" rx="3" />
+          <text x="18" y="15" text-anchor="middle">MV301</text>
+        </g>
+        <line class="pipe pipe-out" x1="758" y1="407" x2="772" y2="407" />
+        <path class="outlet" d="M772,399 L788,399 L788,415 L772,415 Z" />
+        <text class="outlet-label" x="780" y="430" text-anchor="middle">Outlet</text>
+
+        <!-- ============================================================== -->
+        <!-- Sensor pods (bottom row, one per stage)                         -->
+        <!-- ============================================================== -->
+        <g class="sensor-pod" transform="translate(140,475)">
+          <rect width="140" height="100" rx="6" />
+          <text class="sp-header" x="14" y="22">Stage 1 sensors</text>
+          <line class="sp-divider" x1="14" y1="30" x2="126" y2="30"/>
+          <text class="sp-tag" x="14" y="50">LIT101</text>
+          <text class="sp-val mono" id="val-LIT101" x="126" y="50" text-anchor="end">—</text>
+          <text class="sp-tag" x="14" y="70">FIT101</text>
+          <text class="sp-val mono" id="val-FIT101" x="126" y="70" text-anchor="end">—</text>
+          <text class="sp-tag-small" x="14" y="90">(no AIT)</text>
+        </g>
+
+        <g class="sensor-pod" transform="translate(345,475)">
+          <rect width="140" height="100" rx="6" />
+          <text class="sp-header" x="14" y="22">Stage 2 sensors</text>
+          <line class="sp-divider" x1="14" y1="30" x2="126" y2="30"/>
+          <text class="sp-tag" x="14" y="50">LIT201</text>
+          <text class="sp-val mono" id="val-LIT201" x="126" y="50" text-anchor="end">—</text>
+          <text class="sp-tag" x="14" y="70">AIT201</text>
+          <text class="sp-val mono" id="val-AIT201" x="126" y="70" text-anchor="end">—</text>
+          <text class="sp-tag" x="14" y="90">FIT201</text>
+          <text class="sp-val mono" id="val-FIT201" x="126" y="90" text-anchor="end">—</text>
+        </g>
+
+        <g class="sensor-pod" transform="translate(605,475)">
+          <rect width="140" height="100" rx="6" />
+          <text class="sp-header" x="14" y="22">Stage 3 sensors</text>
+          <line class="sp-divider" x1="14" y1="30" x2="126" y2="30"/>
+          <text class="sp-tag" x="14" y="50">LIT301</text>
+          <text class="sp-val mono" id="val-LIT301" x="126" y="50" text-anchor="end">—</text>
+          <text class="sp-tag" x="14" y="70">AIT301</text>
+          <text class="sp-val mono" id="val-AIT301" x="126" y="70" text-anchor="end">—</text>
+          <text class="sp-tag" x="14" y="90">FIT301</text>
+          <text class="sp-val mono" id="val-FIT301" x="126" y="90" text-anchor="end">—</text>
+        </g>
+
+        <!-- ============================================================== -->
+        <!-- BUFFERED CHEMISTRY DIAGNOSTICS (Sprint 7)                       -->
+        <!-- ============================================================== -->
+        <g id="chem-panel" class="chem-panel-group" transform="translate(20,585)">
+          <rect width="760" height="98" rx="10" class="chem-strip"/>
+          <text class="chem-title" x="20" y="24">BUFFERED CHEMISTRY · live (true state, behind PLC sensors)</text>
+          <text class="chem-tier-badge" id="chem-tier-badge" x="740" y="24" text-anchor="end">tier: —</text>
+          <line class="info-rule" x1="20" y1="32" x2="740" y2="32"/>
+
+          <!-- Stage 2: pH (primary) + Alk (caption) -->
+          <g transform="translate(20,42)">
+            <text class="chem-cat" x="0" y="0">STAGE 2 (T-201)</text>
+            <g transform="translate(0,12)">
+              <text class="chem-tag-big"  x="0"   y="22">pH</text>
+              <text class="chem-val-big mono" id="chem-pH-T2" x="170" y="22" text-anchor="end">—</text>
+            </g>
+            <text class="chem-caption" id="chem-Alk-T2-caption" x="0" y="50">Alk —  meq/L  (source-water buffer)</text>
+          </g>
+
+          <!-- Stage 3: Demand (primary) + Cl partition -->
+          <g transform="translate(220,42)">
+            <text class="chem-cat" x="0" y="0">STAGE 3 (T-301)</text>
+            <g transform="translate(0,12)">
+              <text class="chem-tag-big"  x="0"   y="22">Demand</text>
+              <text class="chem-val-big mono" id="chem-D-T3" x="170" y="22" text-anchor="end">—</text>
+              <text class="chem-unit-big" x="174" y="22">mg/L</text>
+            </g>
+            <text class="chem-caption" id="chem-D-caption" x="0" y="50">consumed by HOCl/OCl⁻ reaction</text>
+          </g>
+
+          <!-- HOCl/OCl⁻ partition mini-bar -->
+          <g transform="translate(450,42)">
+            <text class="chem-cat" x="160" y="0" text-anchor="middle">HOCl ↔ OCl⁻ PARTITION</text>
+            <rect x="20" y="14" width="280" height="18" rx="4" class="chem-bar-bg"/>
+            <rect id="chem-bar-hocl" x="20" y="14" width="140" height="18" rx="4" class="chem-bar-hocl"/>
+            <line id="chem-bar-needle" class="chem-bar-needle" x1="160" y1="10" x2="160" y2="36"/>
+            <text class="chem-bar-tick" x="20" y="50" text-anchor="start">HOCl</text>
+            <text class="chem-bar-tick" x="300" y="50" text-anchor="end">OCl⁻</text>
+            <text id="chem-bar-label" x="160" y="50" text-anchor="middle" class="chem-bar-label">α=—</text>
+          </g>
+        </g>
+
+        <!-- ===== Process flow legend (bottom) — 3-row category grid ===== -->
+        <g transform="translate(20,720)">
+          <rect width="760" height="98" rx="8" class="info-strip"/>
+          <text class="info-title" x="20" y="22">PROCESS FLOW LEGEND</text>
+          <line class="info-rule" x1="20" y1="30" x2="740" y2="30"/>
+
+          <!-- Row 1: Actuator state -->
+          <text class="legend-cat" x="20" y="50">ACTUATOR</text>
+          <g transform="translate(110,40)" class="legend-row">
+            <g transform="translate(0,0)">
+              <circle class="sw-pump-on" cx="9" cy="9" r="9"/>
+              <g class="sw-blade-mini" transform="translate(9,9)">
+                <line x1="-5" y1="0" x2="5" y2="0"/>
+                <line x1="0" y1="-5" x2="0" y2="5"/>
+              </g>
+              <text x="24" y="13" class="legend-item">Actuator running</text>
+            </g>
+            <g transform="translate(180,0)">
+              <circle class="sw-pump-off" cx="9" cy="9" r="9"/>
+              <text x="24" y="13" class="legend-item">Idle / off</text>
+            </g>
+            <g transform="translate(310,0)">
+              <circle class="sw-pump-atk" cx="9" cy="9" r="9"/>
+              <text x="24" y="13" class="legend-item">Under attack</text>
+            </g>
+            <g transform="translate(450,0)">
+              <rect class="sw-dosing" x="0" y="3" width="26" height="12" rx="2"/>
+              <text x="34" y="13" class="legend-item">Dosing valve (MV201/MV302)</text>
+            </g>
+          </g>
+
+          <!-- Row 2: Pipe / flow -->
+          <text class="legend-cat" x="20" y="74">FLOW</text>
+          <g transform="translate(110,64)" class="legend-row">
+            <g transform="translate(0,0)">
+              <line class="sw-pipe" x1="0" y1="9" x2="40" y2="9"/>
+              <text x="48" y="13" class="legend-item">No flow</text>
+            </g>
+            <g transform="translate(120,0)">
+              <line class="sw-pipe-flow" x1="0" y1="9" x2="40" y2="9"/>
+              <text x="48" y="13" class="legend-item">Flowing (animated)</text>
+            </g>
+            <g transform="translate(310,0)">
+              <text class="legend-item-dim">Pipe colour follows the upstream actuator state.</text>
+            </g>
+          </g>
+
+          <!-- Row 3: Tank -->
+          <text class="legend-cat" x="20" y="92">TANK</text>
+          <g transform="translate(110,82)" class="legend-row">
+            <g transform="translate(0,0)">
+              <rect class="sw-tank-grad" x="0" y="0" width="22" height="14" rx="2"/>
+              <text x="30" y="11" class="legend-item">Water level gradient</text>
+            </g>
+            <g transform="translate(180,0)">
+              <text class="legend-tick" x="0" y="11">HH</text>
+              <text class="legend-tick" x="22" y="11">L</text>
+              <text x="40" y="11" class="legend-item">Threshold marks (plant_config)</text>
+            </g>
+            <g transform="translate(450,0)">
+              <text class="legend-pct">%</text>
+              <text x="20" y="11" class="legend-item">Live fill ratio inside tank</text>
+            </g>
+          </g>
+        </g>
+      </svg>
+    </section>
+  </main>
+
+  <!-- BOTTOM: STATUS / CONTROL / TIMELINE -->
+  <footer class="bottom">
+    <div class="ctrl-row">
+      <div class="ctrl-block">
+        <label class="ctrl-label">Attack scenario</label>
+        <select id="scenario-select">
+          {% for s in scenarios %}
+          <option value="{{ s }}">{{ s }}</option>
+          {% endfor %}
+        </select>
+        <label class="ctrl-label">Duration (ticks)</label>
+        <input id="duration-input" type="number" min="1" value="600" />
+        <button id="btn-trigger" class="btn btn-trigger">▶ Trigger</button>
+        <button id="btn-stop" class="btn btn-stop">■ Stop</button>
+      </div>
+      <div class="ctrl-block">
+        <span class="ctrl-label">Active</span>
+        <span id="atk-active" class="badge badge-off">no</span>
+        <span class="ctrl-label">Window</span>
+        <span id="atk-window" class="mono">—</span>
+      </div>
+    </div>
+    <div class="timeline-row">
+      <span class="ctrl-label">Label timeline (last 120 frames):</span>
+      <div id="timeline" class="timeline"></div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

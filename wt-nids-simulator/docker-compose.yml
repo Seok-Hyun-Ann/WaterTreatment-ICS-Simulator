@@ -1,0 +1,200 @@
+services:
+  shared-state:
+    image: redis:7-alpine
+    container_name: shared-state
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - internal
+
+  physics:
+    build:
+      context: .
+      dockerfile: containers/physics/Dockerfile
+    container_name: physics
+    depends_on:
+      - shared-state
+    environment:
+      SERVICE_NAME: physics
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      CLOCK_MASTER: "1"
+      SIM_TIMESTEP_SEC: "0.05"
+      CSV_WRITE_INTERVAL_TICKS: "20"
+      OUTPUT_DIR: /data/output
+      ATTACK_ENABLED: "0"
+      ATTACK_SCENARIO: "mv201_stuck_on"
+      ATTACK_START_TICK: "3000"
+      ATTACK_DURATION_TICKS: "1200"
+    volumes:
+      - ./output:/data/output
+    user: "${UID:-1000}:${GID:-1000}"
+    networks:
+      - internal
+
+  plc1:
+    build:
+      context: .
+      dockerfile: containers/plc/Dockerfile
+    container_name: plc1
+    depends_on:
+      - shared-state
+      - physics
+    environment:
+      SERVICE_NAME: plc1
+      PLC_ID: "1"
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      CONTROL_CYCLE_SEC: "1.0"
+    networks:
+      internal: {}
+      ot_network:
+        ipv4_address: 172.20.0.10
+
+  plc2:
+    build:
+      context: .
+      dockerfile: containers/plc/Dockerfile
+    container_name: plc2
+    depends_on:
+      - shared-state
+      - physics
+    environment:
+      SERVICE_NAME: plc2
+      PLC_ID: "2"
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      CONTROL_CYCLE_SEC: "1.0"
+    networks:
+      internal: {}
+      ot_network:
+        ipv4_address: 172.20.0.20
+
+  plc3:
+    build:
+      context: .
+      dockerfile: containers/plc/Dockerfile
+    container_name: plc3
+    depends_on:
+      - shared-state
+      - physics
+    environment:
+      SERVICE_NAME: plc3
+      PLC_ID: "3"
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      CONTROL_CYCLE_SEC: "1.0"
+    networks:
+      internal: {}
+      ot_network:
+        ipv4_address: 172.20.0.30
+
+  hmi1:
+    build:
+      context: .
+      dockerfile: containers/hmi/Dockerfile
+    container_name: hmi1
+    depends_on:
+      - shared-state
+      - physics
+      - plc1
+      - plc2
+      - plc3
+    environment:
+      SERVICE_NAME: hmi1
+      HMI_ROLE: ops
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      POLL_INTERVAL_SEC: "1.0"
+      PLC_TARGETS: "172.20.0.10:502,172.20.0.20:502,172.20.0.30:502"
+    networks:
+      internal: {}
+      ot_network:
+        ipv4_address: 172.20.0.100
+
+  hmi2:
+    build:
+      context: .
+      dockerfile: containers/hmi/Dockerfile
+    container_name: hmi2
+    depends_on:
+      - shared-state
+      - physics
+      - plc1
+      - plc2
+      - plc3
+    environment:
+      SERVICE_NAME: hmi2
+      HMI_ROLE: eng
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      POLL_INTERVAL_SEC: "2.0"
+      PLC_TARGETS: "172.20.0.10:502,172.20.0.20:502,172.20.0.30:502"
+    networks:
+      internal: {}
+      ot_network:
+        ipv4_address: 172.20.0.101
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: containers/dashboard/Dockerfile
+    container_name: dashboard
+    depends_on:
+      - shared-state
+    environment:
+      SERVICE_NAME: dashboard
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      DASHBOARD_PORT: "8080"
+      DASHBOARD_SSE_INTERVAL_SEC: "0.2"
+    ports:
+      - "8080:8080"
+    networks:
+      - internal
+
+  attacker:
+    build:
+      context: .
+      dockerfile: containers/attacker/Dockerfile
+    container_name: attacker
+    profiles:
+      - attack
+    depends_on:
+      - shared-state
+      - physics
+      - plc1
+      - plc2
+      - plc3
+    environment:
+      SERVICE_NAME: attacker
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      # ATTACK_TYPE: modify_parameter | unauthorized_cmd | manipulate_io | brute_force_io | register_scan | dos_flood
+      ATTACK_TYPE: "modify_parameter"
+      TARGET_HOST: "172.20.0.20"
+      TARGET_PORT: "502"
+      REGISTER_ADDR: "110"
+      ATTACK_VALUE: "1400"
+      ATTACK_START_TICK: "3000"
+      ATTACK_DURATION_TICKS: "1200"
+      ATTACK_INTERVAL_SEC: "1.0"
+    networks:
+      internal: {}
+      ot_network:
+        ipv4_address: 172.20.0.200
+
+
+networks:
+  internal:
+    driver: bridge
+  ot_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
