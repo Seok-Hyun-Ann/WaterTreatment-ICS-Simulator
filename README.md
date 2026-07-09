@@ -33,24 +33,37 @@ Attack scenarios follow **MITRE ATT&CK for ICS** techniques.
 The repository holds **two simulators at different layers**, plus an adapter
 that links them and a converter that consumes their output:
 
-```
-  sim/  —  physics engine (pure Python, NumPy only, no network)
-    |
-    |  wrapped by integration/physics_v2  (optional: replaces the
-    |  stack's baseline physics with this high-fidelity engine)
-    v
-  wt-nids-simulator/  —  Docker container stack
-    physics  ->  Redis  ->  plc1/2/3 (Modbus TCP :502)  <->  hmi1/2
-                              ^
-                              |  attacker injects MITRE ATT&CK for ICS traffic
-    |
-    |  tcpdump on the OT-network bridge captures the Modbus/TCP frames
-    v
-  *.pcap
-    |
-    |  tools/pcap_to_dataset.py
-    v
-  labelled intrusion-detection dataset (JSON)
+```mermaid
+flowchart TD
+    SIM["<b>sim/</b> — physics engine<br/>pure Python · NumPy only · no network<br/>deterministic · 384 tests"]
+    ADAPT["<b>integration/physics_v2</b><br/>adapter: runs sim/ in place of<br/>the stack's baseline physics"]
+
+    subgraph STACK["wt-nids-simulator/ — Docker container stack"]
+        direction LR
+        PHY["physics<br/>(baseline or v2)"]
+        RED[("Redis<br/>shared state")]
+        PLC["plc1 / plc2 / plc3<br/>Modbus TCP :502"]
+        HMI["hmi1 / hmi2<br/>Modbus clients"]
+        ATK["attacker<br/>MITRE ATT&CK for ICS"]
+        PHY --> RED --> PLC
+        PLC <--> HMI
+        ATK -->|injects attacks| PLC
+    end
+
+    PCAP["*.pcap<br/>tcpdump on the OT-network bridge"]
+    CONV["<b>tools/pcap_to_dataset.py</b>"]
+    DS["labelled intrusion-detection<br/>dataset (JSON)"]
+
+    SIM -. "optional upgrade" .-> ADAPT
+    ADAPT -.-> PHY
+    PLC --> PCAP
+    HMI --> PCAP
+    PCAP --> CONV --> DS
+
+    classDef engine fill:#e3f2fd,stroke:#1565c0,color:#0d47a1;
+    classDef out fill:#fff3e0,stroke:#ef6c00,color:#e65100;
+    class SIM,ADAPT engine;
+    class PCAP,CONV,DS out;
 ```
 
 **Why are there two physics implementations?**
