@@ -28,6 +28,60 @@ The repository contains the full dataset-generation pipeline:
 
 Attack scenarios follow **MITRE ATT&CK for ICS** techniques.
 
+## Architecture — how the pieces fit together
+
+The repository holds **two simulators at different layers**, plus an adapter
+that links them and a converter that consumes their output:
+
+```
+  sim/  —  physics engine (pure Python, NumPy only, no network)
+    |
+    |  wrapped by integration/physics_v2  (optional: replaces the
+    |  stack's baseline physics with this high-fidelity engine)
+    v
+  wt-nids-simulator/  —  Docker container stack
+    physics  ->  Redis  ->  plc1/2/3 (Modbus TCP :502)  <->  hmi1/2
+                              ^
+                              |  attacker injects MITRE ATT&CK for ICS traffic
+    |
+    |  tcpdump on the OT-network bridge captures the Modbus/TCP frames
+    v
+  *.pcap
+    |
+    |  tools/pcap_to_dataset.py
+    v
+  labelled intrusion-detection dataset (JSON)
+```
+
+**Why are there two physics implementations?**
+
+- `wt-nids-simulator/src/physics/` is the **baseline** physics **built into the
+  container stack**. It exists so the stack is self-contained: `docker compose
+  up` in `wt-nids-simulator/` produces network traffic and PCAP with no
+  dependency on anything else in the repo.
+- `sim/` is a **standalone, high-fidelity physics engine** (the "물리 모델
+  고도화" of the paper). It is pure Python (NumPy only), deterministic, and
+  covered by 384 tests. It has **no networking** — it computes the plant state
+  and writes CSV traces, and is meant for fast research iteration and for
+  validating the physics in isolation.
+- `integration/physics_v2/` is the **adapter** that lets `sim/` stand in for the
+  stack's baseline physics: it runs `sim/` and mirrors every tick into the same
+  Redis schema the PLC/HMI containers read, so you get the **network traffic and
+  PCAP of the stack** driven by the **upgraded physics of `sim/`**.
+
+In short: `wt-nids-simulator/` answers *"what does the network traffic look
+like?"*, `sim/` answers *"what does the plant physically do?"*, and
+`integration/` is what you use when you want both at once.
+
+### Which do I run?
+
+| Goal | Use |
+|---|---|
+| Study / extend the physics, run tests, generate CSV process traces | `sim/` (pure Python) |
+| Generate the network / Modbus / PCAP dataset (baseline physics) | `wt-nids-simulator/` (Docker) |
+| Generate the PCAP dataset with the upgraded physics | `wt-nids-simulator/` + `integration/` override |
+| Turn captured PCAP into a labelled IDS dataset | `tools/pcap_to_dataset.py` |
+
 ## Features
 
 - Tick-based deterministic time: every run with the same seed produces
