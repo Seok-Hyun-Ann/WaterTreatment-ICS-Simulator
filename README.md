@@ -41,16 +41,40 @@ Attack scenarios follow **MITRE ATT&CK for ICS** techniques.
 
 ## Requirements
 
-- Python 3.11 or later.
-- Dependencies in `requirements.txt`: `numpy`, `pandas`, `matplotlib`,
-  `pytest`.
+The simulator core is pure Python and depends only on **NumPy**. Everything
+else is needed only for the tests or the optional Docker integration layer.
+
+| Component | Environment |
+|---|---|
+| Simulator core (`sim/`) | Python ≥ 3.11, `numpy` ≥ 1.26 |
+| Test suite (`tests/`) | the above + `pytest` ≥ 7.0 |
+| Docker integration (`integration/`) | Docker Engine ≥ 24 with Compose v2, a Redis instance and the companion `wt-nids-simulator` stack (PLC / HMI / attacker / capture containers); the `physics_v2` container image bundles `numpy` + `redis==5.2.1` on a `python:3.11-slim` base |
+
+- **OS**: cross-platform. Developed and tested on Windows 11; Linux and macOS
+  behave identically — the core uses no OS-specific APIs and no wall-clock time.
+- **Reference environment**: Python 3.11.9 with NumPy 2.4.6. The full suite of
+  384 tests passes and takes roughly 2–3 minutes.
+- No compiler, GPU, database or network access is required to run the core or
+  the tests.
 
 ## Installation
 
 ```bash
-git clone <repo-url> power_upgrade
-cd power_upgrade
-pip install -r requirements.txt
+git clone <repo-url>
+cd <repo>
+python -m pip install -r requirements.txt
+```
+
+Using an isolated virtual environment is recommended:
+
+```bash
+python -m venv .venv
+# Windows (PowerShell):
+.venv\Scripts\Activate.ps1
+# Linux / macOS:
+source .venv/bin/activate
+
+python -m pip install -r requirements.txt
 ```
 
 ## Running the tests

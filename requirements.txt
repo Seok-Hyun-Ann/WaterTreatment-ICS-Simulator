@@ -1,4 +1,5 @@
+# Simulator core (sim/) — the only runtime dependency
 numpy>=1.26
-pandas>=2.0
-matplotlib>=3.7
+
+# Test suite (tests/)
 pytest>=7.0
