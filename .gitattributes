@@ -1,0 +1,16 @@
+# Normalise line endings: store and check out text as LF everywhere.
+# Keeps shell scripts and Dockerfiles runnable on Linux / in containers.
+* text=auto eol=lf
+
+# Explicit text types
+*.py   text eol=lf
+*.sh   text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.txt  text eol=lf
+
+# Binary assets (never touch line endings)
+*.png  binary
+*.pdf  binary
+*.pcap binary

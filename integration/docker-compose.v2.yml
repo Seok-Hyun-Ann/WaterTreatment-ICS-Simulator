@@ -1,0 +1,50 @@
+# Drop-in physics_v2 wrapper for the legacy WT-NIDS simulator stack.
+#
+# Usage:
+#   1. Make sure the legacy wt-nids-simulator stack is built (its physics
+#      image is *not* used here; everything else is reused).
+#   2. From this repository's root directory:
+#        docker compose -f integration/docker-compose.v2.yml \
+#                       -f "$LEGACY_DIR/docker-compose.yml" \
+#                       up --build
+#      The override file replaces the legacy `physics` service with the
+#      `physics_v2` build, while leaving plc1/2/3, hmi1/2, attacker,
+#      capture, dashboard untouched.
+#   3. PCAPs land in $LEGACY_DIR/output/pcap/ as before.
+#
+# Why this works:
+#   - The new core writes the same Redis hashes the legacy plc/hmi
+#     containers expect (see integration/redis_adapter.py).
+#   - Modbus servers in plc1/2/3 are unchanged — they read those hashes,
+#     run their own control logic, and respond to attacker traffic
+#     exactly like before.
+
+services:
+  physics:
+    # The image is pre-built (see notes below). Setting build: !reset null
+    # disables the legacy compose's `build:` block so this override doesn't
+    # try to use the legacy physics Dockerfile.
+    #
+    # Build the image first from the repo root:
+    #   docker build -f integration/physics_v2/Dockerfile \
+    #                -t power-upgrade-physics-v2:latest .
+    build: !reset null
+    image: power-upgrade-physics-v2:latest
+    container_name: physics
+    depends_on:
+      - shared-state
+    environment:
+      SERVICE_NAME: physics
+      REDIS_HOST: shared-state
+      REDIS_PORT: "6379"
+      EXPECTED_READY_COUNT: "6"
+      CLOCK_MASTER: "1"
+      SIM_TIMESTEP_SEC: "0.05"
+      CSV_WRITE_INTERVAL_TICKS: "20"
+      OUTPUT_DIR: /data/output
+      SEED: "42"
+      CHEMISTRY_TIER: "buffered"
+    volumes:
+      - ./output:/data/output
+    networks:
+      - internal
